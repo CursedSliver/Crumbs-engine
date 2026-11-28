@@ -354,10 +354,10 @@ const Crumbs_Init_On_Load = function() {
 	window.addEventListener('scroll', () => {
 		Crumbs.toRecomputeBoundingClientRect = true;
 	}, { passive: true });
-	Crumbs.canvas = function(parentEle, key, id, css) {
+	Crumbs.canvas = function(parentEle, key, id, css, getContextParam) {
 		this.l = Crumbs.createCanvas(id, parentEle, css);
 		this.l.parentNode.dataset.canvasId = key;
-		this.c = this.l.getContext('2d');
+		this.c = this.l.getContext('2d', getContextParam ?? {});
 		this.key = key;
 		this.shaders = [];
 
@@ -383,6 +383,8 @@ const Crumbs_Init_On_Load = function() {
 		Crumbs.prefs.objects[key] = 1;
 		Crumbs.prefs.particles[key] = 1;
 		this.shaders = new Map();
+
+		this.c.imageSmoothingEnabled = true;
 
 		this.glTexture = null; 
 		this.glCanvas = null;
@@ -499,10 +501,10 @@ const Crumbs_Init_On_Load = function() {
 		for (let i in Crumbs.scopedCanvas) {
 			if (Crumbs.toRecomputeBoundingClientRect) { 
 				Crumbs.scopedCanvas[i].setPos(); 
-				Crumbs.toRecomputeBoundingClientRect = false;
 			}
 			Crumbs.scopedCanvas[i].setMousePos();
 		}
+		Crumbs.toRecomputeBoundingClientRect = false;
 	};
 	Crumbs.updateCanvas();
 	// @ts-ignore
@@ -570,6 +572,13 @@ const Crumbs_Init_On_Load = function() {
 		lines.splice(line, 0, code);
 		eval('this[Crumbs.behaviorSym]='+lines.join('\n'));
 		return this;
+	};
+	Crumbs.behavior.prototype.duplicate = function() {
+		const funcStr = this[Crumbs.behaviorSym].toString();
+		let __temp;
+		eval('__temp='+funcStr);
+		const newBehavior = new Crumbs.behavior(__temp, this.init);
+		return newBehavior;
 	}
 	Crumbs.behaviorInstance = function(b, init) {
 		if (typeof b === 'function') {
@@ -2586,9 +2595,9 @@ void main() {
 		for (let i in injectPoints) {
 			if (!str.includes(injectPoints[i][0])) { continue; }
 			if (injectPoints[i][1] == 'after') {
-				str = str.replace(injectPoints[i][0], injectPoints[i][0] + 'ctx = Crumbs.__disposalCtx; Crumbs.drawObjects();');
+				str = str.replace(injectPoints[i][0], injectPoints[i][0] + ';ctx = Crumbs.__disposalCtx;Crumbs.drawObjects();');
 			} else if (injectPoints[i][1] == 'before') { 
-				str = str.replace(injectPoints[i][0], 'ctx = Crumbs.__disposalCtx; Crumbs.drawObjects();' + injectPoints[i][0]);
+				str = str.replace(injectPoints[i][0], ';ctx = Crumbs.__disposalCtx; Crumbs.drawObjects();' + injectPoints[i][0]);
 			}
 			eval('Game.DrawBackground='+str);
 			return;
@@ -2600,7 +2609,7 @@ void main() {
 		} 
 			
 		const i = str.indexOf('{');
-		str = str.slice(0, i + 1) + 'var ctx = Crumbs.__disposalCtx; Crumbs.drawObjects();' + str.slice(i + 1);
+		str = str.slice(0, i + 1) + ';var ctx = Crumbs.__disposalCtx; Crumbs.drawObjects();' + str.slice(i + 1);
 
 		if (str !== Game.DrawBackground.toString()) { 
 			eval('Game.DrawBackground=' + str);
